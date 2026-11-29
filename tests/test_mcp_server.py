@@ -12,6 +12,7 @@ from pydantic_ai.models.test import TestModel
 from app.agent import MCP_CONFIG, build_mcp_agent
 
 GLOSSARY_TOOL = "glossary_search_glossary"  # 設定ファイルのサーバー名 "glossary" が前に付く
+SUMMARY_TOOL = "glossary_get_lecture_summary"
 
 
 def _glossary_only_config(tmp_path):
@@ -35,6 +36,7 @@ def test_glossary_server_exposes_search_tool(tmp_path):
 
     offered = {t.name for t in model.last_model_request_parameters.function_tools}
     assert GLOSSARY_TOOL in offered  # 演習でツールを足しても壊れないよう「含む」で判定
+    assert SUMMARY_TOOL in offered
 
 
 def test_glossary_result_comes_back_through_mcp(tmp_path):
@@ -46,3 +48,13 @@ def test_glossary_result_comes_back_through_mcp(tmp_path):
     assert returns and returns[0].tool_name == GLOSSARY_TOOL
     assert str(returns[0].content).strip()  # 検索結果（または「見つかりませんでした」）が戻っている
     assert result.output
+
+
+def test_lecture_summary_result_comes_back_through_mcp(tmp_path):
+    model = TestModel(call_tools=[SUMMARY_TOOL])
+    result = build_mcp_agent(_glossary_only_config(tmp_path)).run_sync("第2回の要点は？", model=model)
+
+    assert [p.tool_name for p in _parts(result, ToolCallPart)] == [SUMMARY_TOOL]
+    returns = _parts(result, ToolReturnPart)
+    assert returns and returns[0].tool_name == SUMMARY_TOOL
+    assert str(returns[0].content).strip()
